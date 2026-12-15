@@ -1,0 +1,225 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum CarStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SOLD
+  ARCHIVED
+}
+
+enum EnquiryStatus {
+  NEW
+  CONTACTED
+  CLOSED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+model User {
+  id           String     @id @default(uuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  phone        String     @default("")
+  city         String     @default("")
+  profileImage String?
+  role         Role       @default(USER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  cars                Car[]
+  wishlists           Wishlist[]
+  sentEnquiries       Enquiry[]            @relation("BuyerEnquiries")
+  receivedEnquiries   Enquiry[]            @relation("SellerEnquiries")
+  reports             Report[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  activityLogs        ActivityLog[]
+
+  @@index([email])
+  @@index([role])
+  @@map("users")
+}
+
+model Car {
+  id                 String    @id @default(uuid())
+  sellerId           String
+  brand              String
+  model              String
+  variant            String
+  manufacturingYear  Int
+  price              Int
+  kilometresDriven   Int
+  fuelType           String
+  transmission       String
+  bodyType           String    @default("SUV")
+  ownership          String
+  location           String
+  registrationNumber String?
+  color              String    @default("White")
+  engineCc           Int       @default(1498)
+  powerBhp           Int       @default(115)
+  seats              Int       @default(5)
+  description        String
+  features           String[]  @default([])
+  sellerName         String    @default("")
+  sellerPhone        String    @default("")
+  status             CarStatus @default(PENDING)
+  rejectionReason    String?
+  featured           Boolean   @default(false)
+  views              Int       @default(0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  seller    User       @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  images    CarImage[]
+  wishlists Wishlist[]
+  enquiries Enquiry[]
+  reports   Report[]
+
+  @@index([status, createdAt])
+  @@index([brand, model])
+  @@index([price])
+  @@index([manufacturingYear])
+  @@index([fuelType, transmission])
+  @@index([location])
+  @@index([sellerId])
+  @@map("cars")
+}
+
+model CarImage {
+  id        String   @id @default(uuid())
+  carId     String
+  imageUrl  String
+  publicId  String
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  car Car @relation(fields: [carId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+  @@map("car_images")
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  carId     String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  car  Car  @relation(fields: [carId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, carId])
+  @@index([userId])
+  @@map("wishlists")
+}
+
+model Enquiry {
+  id           String        @id @default(uuid())
+  carId        String
+  buyerId      String?
+  sellerId     String
+  buyerName    String        @default("")
+  buyerEmail   String        @default("")
+  message      String
+  contactPhone String
+  status       EnquiryStatus @default(NEW)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  car    Car   @relation(fields: [carId], references: [id], onDelete: Cascade)
+  buyer  User? @relation("BuyerEnquiries", fields: [buyerId], references: [id], onDelete: SetNull)
+  seller User  @relation("SellerEnquiries", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+  @@index([buyerId])
+  @@index([sellerId])
+  @@map("enquiries")
+}
+
+model Report {
+  id          String       @id @default(uuid())
+  reporterId  String?
+  carId       String
+  reason      String
+  description String       @default("")
+  status      ReportStatus @default(OPEN)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  reporter User? @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  car      Car   @relation(fields: [carId], references: [id], onDelete: Cascade)
+
+  @@index([carId])
+  @@index([status])
+  @@map("reports")
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model ActivityLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorName  String
+  action     String
+  targetType String
+  targetId   String
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
